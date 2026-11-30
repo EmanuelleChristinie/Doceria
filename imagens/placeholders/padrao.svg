@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450" role="img" aria-label="padrao">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f8bbd0"/><stop offset="1" stop-color="#ffe9d6"/></linearGradient></defs>
+<rect width="600" height="450" fill="url(#g)"/>
+<circle cx="90" cy="70" r="46" fill="#fff" fill-opacity=".28"/>
+<circle cx="530" cy="390" r="70" fill="#fff" fill-opacity=".24"/>
+<circle cx="300" cy="225" r="128" fill="#fff" fill-opacity=".55"/>
+<text x="300" y="272" font-size="150" text-anchor="middle" font-family="Segoe UI Emoji,Apple Color Emoji,Noto Color Emoji,sans-serif">🧁</text>
+</svg>

@@ -1,0 +1,2 @@
+As fotos enviadas pelo formulario de Produtos (produtos.php) sao salvas nesta pasta.
+Formatos aceitos: JPG, PNG ou WEBP, ate 2 MB.
