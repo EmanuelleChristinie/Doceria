@@ -179,3 +179,19 @@ UPDATE produtos SET imagem = CASE categoria
   WHEN 'Kits de Festa' THEN 'imagens/placeholders/festas.svg'
   ELSE 'imagens/placeholders/padrao.svg' END
 WHERE imagem IS NULL OR imagem = '';
+
+-- ---------- Tabela de Clientes (Regra de Negocio: cadastro obrigatorio) ----------
+CREATE TABLE IF NOT EXISTS clientes (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  nome VARCHAR(80) NOT NULL,
+  email VARCHAR(120) NOT NULL,
+  cpf VARCHAR(14) NOT NULL,
+  telefone VARCHAR(20) NOT NULL,
+  criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_cliente_cpf (cpf),
+  UNIQUE KEY uq_cliente_email (email)
+);
+
+-- ---------- Vinculo do cliente e forma de pagamento nos pedidos ----------
+ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS cliente_id INT NULL AFTER id;
+ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS forma_pagamento VARCHAR(30) NOT NULL DEFAULT 'Pix' AFTER tipo_entrega;

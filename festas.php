@@ -2,7 +2,50 @@
 require_once 'config.php';
 $titulo = 'Festas & Kits';
 
-$kits = $pdo->query("SELECT * FROM produtos WHERE ativo = 1 AND categoria = 'Kits de Festa' ORDER BY preco")->fetchAll();
+/**
+ * Localiza as imagens reais dos kits na pasta imagens/ (ou imagens/produtos/)
+ * usando a mesma lógica do catálogo para exibir as fotos corretamente.
+ */
+function resolverImagemKit(?string $imagemBanco, int $indiceKit): string
+{
+    $arquivosDisponiveis = [];
+    foreach (['imagens', 'imagens/produtos'] as $dir) {
+        $caminhoDir = __DIR__ . '/' . $dir;
+        if (is_dir($caminhoDir)) {
+            foreach (scandir($caminhoDir) as $arq) {
+                if ($arq === '.' || $arq === '..' || is_dir($caminhoDir . '/' . $arq)) {
+                    continue;
+                }
+                $nomeSemExt = strtolower(pathinfo($arq, PATHINFO_FILENAME));
+                $arquivosDisponiveis[$nomeSemExt] = $dir . '/' . $arq;
+            }
+        }
+    }
+
+    $candidatos = [
+        'kit' . $indiceKit,
+        'kit-' . $indiceKit,
+        'festa' . $indiceKit,
+        'festa-' . $indiceKit,
+    ];
+
+    if (!empty($imagemBanco)) {
+        $semExt = strtolower(pathinfo(basename($imagemBanco), PATHINFO_FILENAME));
+        $candidatos[] = $semExt;
+        $candidatos[] = str_replace('-', '', $semExt);
+    }
+
+    foreach (array_unique($candidatos) as $chave) {
+        if (isset($arquivosDisponiveis[$chave])) {
+            return $arquivosDisponiveis[$chave];
+        }
+    }
+
+    return 'imagens/placeholders/padrao.svg';
+}
+
+// Ordena igual ao catálogo para manter a correspondência exata das fotos (kit1, kit2...)
+$kits = ordenarProdutos($pdo->query("SELECT * FROM produtos WHERE ativo = 1 AND categoria = 'Kits de Festa'")->fetchAll());
 
 // Preço médio e um produto de cada categoria (usados pela calculadora de quantidades)
 $catalogo = [];
@@ -11,7 +54,6 @@ foreach ($rs as $r) {
     $catalogo[$r['categoria']] = ['media' => round((float)$r['media'], 2), 'id' => (int)$r['primeiro']];
 }
 
-$titulo = 'Festas & Kits';
 $scriptsExtra = '<script>window.REGRAS = ' . regrasJs() . ';window.CATALOGO_FESTA = '
               . json_encode($catalogo, JSON_UNESCAPED_UNICODE) . ';</script>';
 require '_header.php';
@@ -33,10 +75,15 @@ require '_header.php';
 <section class="secao">
   <h2>Kits prontos</h2>
   <div class="grade">
-    <?php foreach ($kits as $k): $img = imagemProduto($k['imagem'], $k['categoria']); ?>
+    <?php
+    $indiceKit = 0;
+    foreach ($kits as $k):
+        $indiceKit++;
+        $img = resolverImagemKit($k['imagem'] ?? '', $indiceKit);
+    ?>
       <article class="card-produto">
         <a class="foto" href="pedido_form.php?produto=<?= (int)$k['id'] ?>&amp;modalidade=aniversario" tabindex="-1" aria-hidden="true">
-          <img loading="lazy" src="<?= e($img) ?>" alt="" onerror="this.onerror=null;this.src='imagens/placeholders/padrao.svg'">
+          <img loading="lazy" src="<?= e($img) ?>?v=<?= time() ?>" alt="<?= e($k['nome']) ?>" onerror="this.onerror=null;this.src='imagens/placeholders/padrao.svg'">
         </a>
         <div class="corpo">
           <span class="etiqueta">Kit de festa</span>

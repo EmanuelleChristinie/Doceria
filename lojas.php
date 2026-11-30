@@ -39,9 +39,9 @@ require '_header.php';
       </div>
       <h2><?= e($l['nome']) ?></h2>
       <ul class="info-loja">
-        <li><span>📍</span><?= e($l['endereco']) ?></li>
-        <li><span>🕒</span><?= e($l['horario']) ?></li>
-        <li><span>📞</span><?= e($l['telefone']) ?></li>
+        <li><span>📍</span><span><?= e($l['endereco']) ?></span></li>
+        <li><span>🕒</span><span><?= e($l['horario']) ?></span></li>
+        <li><span>📞</span><span><?= e($l['telefone']) ?></span></li>
       </ul>
       <div class="acoes">
         <?php if ($ativa): ?>

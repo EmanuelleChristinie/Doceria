@@ -76,6 +76,7 @@ require '_header.php';
         <td>
           <?= e($p['loja'] ?? 'Sem loja') ?><br>
           <span class="selo rosa"><?= e($m) ?></span>
+          <span class="selo cinza">💳 <?= e($p['forma_pagamento'] ?? 'Pix') ?></span>
           <?php if ($p['homenageado']): ?><br><small>🎂 Para: <?= e($p['homenageado']) ?></small><?php endif; ?>
           <?php if ($p['endereco']): ?><br><small>📍 <?= e($p['endereco']) ?></small><?php endif; ?>
           <?php if ($p['mensagem']): ?><br><small>💌 <?= e($p['mensagem']) ?></small><?php endif; ?>

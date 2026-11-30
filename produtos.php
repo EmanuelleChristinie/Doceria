@@ -2,20 +2,76 @@
 require_once 'config.php';
 $titulo = 'Produtos';
 
-// Sumário: grupos de tipos de doce e as categorias de cada um
+/**
+ * Varre os arquivos reais da pasta imagens/ e encontra a foto correspondente
+ * sem depender de maiúsculas/minúsculas ou de nomes antigos no banco.
+ */
+function resolverImagemCatalogo(?string $imagemBanco, string $categoria, int $indiceCategoria): string
+{
+    $prefixosCategoria = [
+        'Bolos'         => ['bolo'],
+        'Tortas'        => ['torta'],
+        'Mousses'       => ['mousse', 'mouse'],
+        'Docinhos'      => ['doce', 'docinho'],
+        'Sorvetes'      => ['sorvete'],
+        'Picolés'       => ['picole'],
+        'Salgados'      => ['salgado'],
+        'Sucos'         => ['suco'],
+        'Refrigerantes' => ['refrigerante', 'refri'],
+    ];
+
+    $arquivosDisponiveis = [];
+    foreach (['imagens', 'imagens/produtos'] as $dir) {
+        $caminhoDir = __DIR__ . '/' . $dir;
+        if (is_dir($caminhoDir)) {
+            foreach (scandir($caminhoDir) as $arq) {
+                if ($arq === '.' || $arq === '..' || is_dir($caminhoDir . '/' . $arq)) {
+                    continue;
+                }
+                $nomeSemExt = strtolower(pathinfo($arq, PATHINFO_FILENAME));
+                $arquivosDisponiveis[$nomeSemExt] = $dir . '/' . $arq;
+            }
+        }
+    }
+
+    $candidatos = [];
+
+    foreach ($prefixosCategoria[$categoria] ?? [] as $pref) {
+        $candidatos[] = strtolower($pref . $indiceCategoria);
+        $candidatos[] = strtolower($pref . '-' . $indiceCategoria);
+    }
+
+    if (!empty($imagemBanco)) {
+        $semExt = strtolower(pathinfo(basename($imagemBanco), PATHINFO_FILENAME));
+        $candidatos[] = $semExt;
+        $candidatos[] = str_replace('-', '', $semExt);
+    }
+
+    foreach (array_unique($candidatos) as $chave) {
+        if (isset($arquivosDisponiveis[$chave])) {
+            return $arquivosDisponiveis[$chave];
+        }
+    }
+
+    return 'imagens/placeholders/padrao.svg';
+}
+
+// Sumário sem o grupo de Festas (que agora fica exclusivo em festas.php)
 $grupos = [
     'Doces'    => ['Bolos', 'Tortas', 'Mousses', 'Docinhos'],
     'Gelados'  => ['Sorvetes', 'Picolés'],
     'Salgados' => ['Salgados'],
     'Bebidas'  => ['Sucos', 'Refrigerantes'],
-    'Festas'   => ['Kits de Festa'],
 ];
 $grupoDe = [];
 foreach ($grupos as $g => $cats) {
     foreach ($cats as $c) $grupoDe[$c] = $g;
 }
 
-$produtos = ordenarProdutos($pdo->query('SELECT * FROM produtos WHERE ativo = 1')->fetchAll());
+// Exclui os Kits de Festa do catálogo geral de produtos
+$produtos = ordenarProdutos(
+    $pdo->query("SELECT * FROM produtos WHERE ativo = 1 AND categoria <> 'Kits de Festa'")->fetchAll()
+);
 
 $contCat = [];
 foreach ($produtos as $p) $contCat[$p['categoria']] = ($contCat[$p['categoria']] ?? 0) + 1;
@@ -27,7 +83,9 @@ foreach ($contCat as $c => $n) {
 
 // Filtro inicial opcional pela URL: produtos.php?cat=Bolos
 $catInicial = $_GET['cat'] ?? '';
-if (!isset(CATEGORIAS[$catInicial])) $catInicial = '';
+if (!isset(CATEGORIAS[$catInicial]) || $catInicial === 'Kits de Festa') {
+    $catInicial = '';
+}
 
 require '_header.php';
 ?>
@@ -61,17 +119,23 @@ require '_header.php';
   <section>
     <div class="catalogo-topo">
       <div class="busca-catalogo">
-        <input type="search" id="busca-catalogo" placeholder="Buscar produto (ex.: morango, coxinha, kit)..." aria-label="Buscar produto">
+        <input type="search" id="busca-catalogo" placeholder="Buscar produto (ex.: morango, coxinha, bolo)..." aria-label="Buscar produto">
       </div>
       <span class="contador" id="contador-resultados" aria-live="polite"><?= count($produtos) ?> produtos</span>
     </div>
 
     <div class="grade" id="grade-catalogo" data-filtravel data-inicial="<?= e($catInicial) ?>">
-      <?php foreach ($produtos as $p): $img = imagemProduto($p['imagem'], $p['categoria']); ?>
+      <?php
+      $indicePorCat = [];
+      foreach ($produtos as $p):
+          $catAtual = $p['categoria'];
+          $indicePorCat[$catAtual] = ($indicePorCat[$catAtual] ?? 0) + 1;
+          $img = resolverImagemCatalogo($p['imagem'] ?? '', $catAtual, $indicePorCat[$catAtual]);
+      ?>
         <article class="card-produto" data-cat="<?= e($p['categoria']) ?>" data-grupo="<?= e($grupoDe[$p['categoria']] ?? 'Outros') ?>"
                  data-busca="<?= e($p['nome'] . ' ' . $p['categoria'] . ' ' . $p['descricao']) ?>">
           <a class="foto" href="pedido_form.php?produto=<?= (int)$p['id'] ?>" tabindex="-1" aria-hidden="true">
-            <img loading="lazy" src="<?= e($img) ?>" alt="" onerror="this.onerror=null;this.src='imagens/placeholders/padrao.svg'">
+            <img loading="lazy" src="<?= e($img) ?>?v=<?= time() ?>" alt="<?= e($p['nome']) ?>" onerror="this.onerror=null;this.src='imagens/placeholders/padrao.svg'">
           </a>
           <div class="corpo">
             <span class="etiqueta"><?= e($p['categoria']) ?></span>
