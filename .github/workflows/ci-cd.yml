@@ -1,0 +1,135 @@
+
+name: CI/CD - Doceria
+
+on:
+  push:
+    branches:
+      - main
+      - "feat/**"
+      - "test/**"
+      - "fix/**"
+
+  pull_request:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+
+  ci:
+    name: Integracao Continua - Testes e Seguranca
+    runs-on: ubuntu-latest
+
+    steps:
+
+      - name: Checkout do codigo
+        uses: actions/checkout@v6
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Instalar dependencias
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Validar compatibilidade das dependencias
+        run: python -m pip check
+
+      - name: Validar codigo Python
+        run: python -m compileall api tests
+
+      - name: Executar testes automatizados
+        run: |
+          mkdir -p reports
+          python -m pytest -v --junitxml=reports/pytest.xml
+
+      - name: Gerar evidencia dos testes
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: relatorio-testes
+          path: reports/pytest.xml
+          if-no-files-found: ignore
+
+      - name: Verificar vulnerabilidades
+        run: python -m pip_audit
+
+  build:
+    name: Build Docker e Geracao de Artefato
+    runs-on: ubuntu-latest
+    needs: ci
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+
+      - name: Checkout do codigo
+        uses: actions/checkout@v6
+
+      - name: Definir nome e versao da imagem
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "IMAGE_NAME=$IMAGE" >> "$GITHUB_ENV"
+          echo "IMAGE_TAG=$GITHUB_SHA" >> "$GITHUB_ENV"
+
+      - name: Construir imagem Docker
+        run: |
+          docker build \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            -t "$IMAGE_NAME:$IMAGE_TAG" .
+
+      - name: Validar testes na imagem Docker
+        run: |
+          docker run --rm "$IMAGE_NAME:$IMAGE_TAG" \
+            python -m pytest -v
+
+      - name: Verificar seguranca da imagem
+        run: |
+          docker run --rm "$IMAGE_NAME:$IMAGE_TAG" \
+            python -m pip_audit
+
+      - name: Gerar artefato Docker
+        run: |
+          mkdir -p artifacts
+          docker save "$IMAGE_NAME:$IMAGE_TAG" | gzip > artifacts/doceria-api.tar.gz
+          echo "$IMAGE_NAME:$IMAGE_TAG" > artifacts/image.txt
+          docker image inspect --format '{{.Id}}' "$IMAGE_NAME:$IMAGE_TAG" > artifacts/image-id.txt
+          echo "commit=$GITHUB_SHA" > artifacts/manifest.txt
+
+      - name: Disponibilizar artefato
+        uses: actions/upload-artifact@v6
+        with:
+          name: doceria-api-${{ github.sha }}
+          path: artifacts/
+          retention-days: 30
+
+      - name: Login no GitHub Container Registry
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GHCR_TOKEN" | docker login ghcr.io \
+            -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Publicar imagem no GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          docker push "$IMAGE_NAME:$IMAGE_TAG"
+          docker tag "$IMAGE_NAME:$IMAGE_TAG" "$IMAGE_NAME:latest"
+          docker push "$IMAGE_NAME:latest"
+
+      - name: Exibir identificacao da imagem
+        run: |
+          echo "Imagem: $IMAGE_NAME:$IMAGE_TAG"
+          cat artifacts/manifest.txt
+          cat artifacts/image-id.txt
