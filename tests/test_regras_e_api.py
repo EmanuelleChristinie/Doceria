@@ -50,7 +50,7 @@ def test_01_desconto_dez_unidades_e_frete_gratis():
     assert res["subtotal"] == 150.00
     assert res["desconto"] == 15.00
     assert res["frete"] == 0.00
-    assert res["total"] == 999.00
+    assert res["total"] == 135.00
 
 
 def test_02_frete_doze_reais_abaixo_de_cem():
