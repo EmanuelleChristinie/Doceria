@@ -109,4 +109,18 @@ def test_06_post_pedido_rejeita_produto_inativo(monkeypatch):
         },
     )
     assert resp.status_code == 400
-    assert "inativo" in resp.json()["detail"].lower()
+    assert "inativo" in resp.json()["detail"].lower() 
+
+    # Testes - Julia Marques 
+def test_07_patch_status_rejeita_status_invalido():
+    resp = client.patch("/pedidos/1/status", json={"status": "EmTransitoInexistente"})
+    assert resp.status_code == 400
+    assert "inválido" in resp.json()["detail"].lower()
+
+
+def test_08_rejeita_quantidade_zero_ou_negativa():
+    try:
+        calcular_valores_pedido(preco_unitario=25.00, quantidade=0, modalidade="retirada")
+        assert False, "Deveria lançar ValueError para quantidade zero"
+    except ValueError as exc:
+        assert "pelo menos 1" in str(exc).lower()
